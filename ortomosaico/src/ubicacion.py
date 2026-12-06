@@ -15,7 +15,7 @@ from PIL import Image
 from src import config
 from src.entrada import Entrada, SalidaEntrada, VideoEntrada
 from src.errores import ErrorOrtomosaico
-from src.registro import Registro, inicio_del_video_ms, leer_marcas, leer_registro
+from src.registro import Registro, inicio_del_video_ms, leer_agl, leer_marcas, leer_registro
 from src.utm import Zona
 
 _XP_COMENTARIO = 0x9C9C
@@ -98,6 +98,7 @@ def _fps(video: VideoEntrada):
 def _fotos_de_salida(salida: SalidaEntrada, entrada: Entrada, descartadas: dict, al_avanzar) -> tuple[list, int, str]:
     registro = leer_registro(salida.registro)
     inicio_ms, origen = inicio_del_video_ms(leer_marcas(salida.eventos), salida.video_inicio_ms)
+    agl = leer_agl(salida.eventos)
 
     fotos, total, desplazamiento = [], 0, 0.0
     for video in salida.videos:
@@ -105,7 +106,7 @@ def _fotos_de_salida(salida: SalidaEntrada, entrada: Entrada, descartadas: dict,
         total += len(rutas)
         datos = [(ruta, *segundo_del_video(ruta, _fps(video))) for ruta in rutas]
         for ruta, segundo, (ancho, alto) in datos:
-            foto = _foto(ruta, ancho, alto, inicio_ms + (desplazamiento + segundo) * 1000.0, registro, entrada, descartadas)
+            foto = _foto(ruta, ancho, alto, inicio_ms + (desplazamiento + segundo) * 1000.0, registro, entrada, descartadas, agl)
             if foto:
                 fotos.append(foto)
             al_avanzar()
@@ -114,7 +115,7 @@ def _fotos_de_salida(salida: SalidaEntrada, entrada: Entrada, descartadas: dict,
     return fotos, total, origen
 
 
-def _foto(ruta, ancho, alto, t_ms, registro: Registro, entrada: Entrada, descartadas: dict):
+def _foto(ruta, ancho, alto, t_ms, registro: Registro, entrada: Entrada, descartadas: dict, agl: float | None = None):
     def descartar(motivo):
         descartadas[motivo] = descartadas.get(motivo, 0) + 1
         return None
@@ -126,7 +127,9 @@ def _foto(ruta, ancho, alto, t_ms, registro: Registro, entrada: Entrada, descart
         return descartar("tomadas fuera del barrido (ascenso, tránsito o giro)")
     if abs(p["gimbal_deg"] - config.GIMBAL_NADIR_DEG) > config.GIMBAL_TOLERANCIA_DEG:
         return descartar("con la cámara inclinada")
-    altura = p["alt_m"] - entrada.altura_copa_m
+    # Ruta de altura fija: el registro dice la altura sobre el despegue. Ruta que sigue el relieve: esa cifra cambia con el terreno y no sirve como altura sobre el suelo;
+    # se usa la que mantuvo la ruta (agl_m). En los dos casos es solo el punto de partida: el ajuste corrige el tamaño de cada imagen con lo que ve.
+    altura = (agl if agl is not None else p["alt_m"]) - entrada.altura_copa_m
     if altura < config.ALTURA_MINIMA_M:
         return descartar("a muy poca altura")
     return Foto(ruta, ancho, alto, p["lat"], p["lon"], p["yaw_rad"], altura, t_ms=t_ms)

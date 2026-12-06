@@ -82,6 +82,7 @@ def crear(
     carpeta: Path, con_marcas: bool = True, gimbal_inclinado: bool = False, gps_sesgo: tuple = (0.0, 0.0), gps_ruido_m: float = 0.0,
     yaw_error_grados: float = 0.0, semilla: int = 1, ajustar: bool = True, referencia: Path | None = None,
     liso: bool = False, con_lote: bool = True, suelo_m: float = 0.0, pendiente: float = 0.0,
+    alt_registro_m: float | None = None, agl_en_inicio: float | None = None,
 ) -> Vuelo:
     carpeta.mkdir(parents=True, exist_ok=True)
     zona = Zona.de(LAT0, LON0)
@@ -124,7 +125,7 @@ def crear(
             e = (este_a + recorrido) if sentido == 1 else (este_b - recorrido)
             lat, lon = zona.a_geo(e + gps_sesgo[0] + ruido[paso_ruido, 0], n + gps_sesgo[1] + ruido[paso_ruido, 1])
             paso_ruido += 1
-            filas_csv.append(f"{T0_MS + int(t_s * 1000)},{float(lat):.8f},{float(lon):.8f},{ALTURA + COPA},{rumbo + yaw_error_grados},"
+            filas_csv.append(f"{T0_MS + int(t_s * 1000)},{float(lat):.8f},{float(lon):.8f},{ALTURA + COPA if alt_registro_m is None else alt_registro_m},{rumbo + yaw_error_grados},"
                              f"{-30 if gimbal_inclinado else -90},{velocidad},{i},barrido,FLYING,1")
             if recorrido - ultimo_frame_m >= avance:
                 ultimo_frame_m = recorrido
@@ -148,7 +149,8 @@ def crear(
     registro = carpeta / "registro.csv"
     registro.write_text("t_ms,lat,lon,alt_m,yaw_deg,gimbal_pitch_deg,speed_ms,wp,tramo,fase,grabando\n" + "\n".join(filas_csv) + "\n", encoding="utf-8")
     eventos = carpeta / "eventos.jsonl"
-    eventos.write_text("\n".join(['{"t_ms":%d,"evento":"inicio"}' % T0_MS] + (marcas if con_marcas else [])) + "\n", encoding="utf-8")
+    inicio = '{"t_ms":%d,"evento":"inicio"%s}' % (T0_MS, "" if agl_en_inicio is None else f',"agl_m":{agl_en_inicio}')
+    eventos.write_text("\n".join([inicio] + (marcas if con_marcas else [])) + "\n", encoding="utf-8")
 
     esquinas = [(LAT0, LON0)] + [tuple(float(x) for x in zona.a_geo(este0 + dx, norte1 - dy)) for dx, dy in ((ANCHO_M, 0), (ANCHO_M, ALTO_M), (0, ALTO_M))]
     lote = [esquinas[0], esquinas[1], esquinas[2], esquinas[3]]

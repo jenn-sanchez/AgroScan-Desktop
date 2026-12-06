@@ -39,9 +39,15 @@ python main.py --entrada entrada.json --salida carpeta [--json]
    - Mejora la **coherencia entre imágenes**. **No corrige la deriva lenta del GPS de todo el bloque**: eso solo lo corrige otra fecha (paso 5).
 4. **Arma el lienzo** ([`src/lienzo.py`](./src/lienzo.py)): una cuadrícula en metros (UTM, norte arriba). Cada imagen se apoya plana sobre el terreno:
    centro donde estaba el dron, girada según su rumbo y escalada según su altura sobre la copa (`altura − altura_copa_m`) y el campo de visión de la
-   cámara (por defecto DJI Mini 3 en video: 45.8° vertical), **corregida por el ajuste del paso 3**. Donde se superponen, manda casi solo la imagen que
-   ve ese punto más de frente (peso `(1 − distancia al borde)^40`, es decir, la más cercana a su centro): mezclar vistas distintas del mismo punto con relieve y
-   árboles altos lo vuelve borroso y doble.
+   cámara (por defecto DJI Mini 3 en video: 42,8° vertical), **corregida por el ajuste del paso 3**. Donde se superponen, **manda una sola imagen**: la que
+   ve ese punto más de frente (la de mayor peso `1 − distancia al centro / media diagonal`, es decir, la más cercana a su centro). Solo junto a la unión con la vecina se
+   mezclan las dos (`MEZCLA_ANCHO`): mezclar vistas distintas del mismo punto con relieve y árboles altos lo vuelve borroso y doble. Con una sola imagen por punto, una unión
+   puede mostrar un escalón en algo alto (la copa), pero no una mancha. Hay **paralaje**: el mosaico se apoya en el plano de la copa, así que lo que está más abajo (un camino,
+   el suelo) sale corrido hacia el centro de cada imagen y se quiebra en las uniones entre pasadas (≈ separación entre pasadas × altura de la planta / altura del dron). Solo se
+   reduce con más traslape lateral o volando más alto; corregirlo del todo pide un modelo de alturas.
+   **Se recorta al lote**: el lienzo y el alfa solo llegan hasta el contorno del lote más `RECORTE_BORDE_M` (5 m); lo demás que ven las imágenes (decenas de metros a
+   cada lado) no se arma, lo que ahorra disco y tiempo. Las teselas para la IA no dependen de este recorte (se cortan de las imágenes). Sin contorno del lote, o si no toca
+   lo que cubren las imágenes, no se recorta.
 5. **Alinea con la primera fecha del lote** ([`src/referencia.py`](./src/referencia.py)), si la orden trae `referencia`. Cada vuelo tiene su propio error
    de GPS y el mismo árbol cae en lugares distintos en dos fechas. Se compara la vista nueva con la de la primera fecha (correlación de fase sobre los
    bordes): primero el corrimiento de conjunto y después, por bloques de 16 m, cómo cambia de un lugar a otro (un campo suave, por regresión de kernel
@@ -70,6 +76,13 @@ verlo bien, el módulo escribe además `piramide/<nivel>/<fila>_<columna>.jpg` (
 muestra a resolución completa, no genera pirámide. El visor ([`Piramide.kt`](../desktopApp/src/main/kotlin/org/agroscan/project/features/ortomosaico/Piramide.kt) y
 `OrtomosaicoVisor.kt`) dibuja la vista de inmediato y, al acercar, lee fuera del hilo de la interfaz las teselas del nivel y la zona que se mira y las dibuja encima. Pesa
 ~17 % del GeoTIFF (26 MB para un mosaico de 77 millones de píxeles).
+
+### Altura de las imágenes con rutas que siguen el relieve
+
+`registro.csv` trae `alt_m` = altura **sobre el punto de despegue**. Con una ruta de altura fija eso es (casi) la altura sobre el suelo. Con una ruta que **sigue el relieve** (app móvil
+v3) cambia con el terreno y en un lote más bajo que el despegue puede ser ~0 o negativa, así que no sirve como altura sobre el suelo. Por eso, si el evento `inicio` de
+`eventos.jsonl` trae `agl_m` (la altura sobre el suelo que mantuvo la ruta), `ubicacion.py` usa `agl_m − altura_copa_m` como altura de partida (`registro.leer_agl`); sin él, `alt_m`.
+Es solo el punto de partida: el ajuste corrige el tamaño de cada imagen con lo que ve.
 
 ### Lo que no hace
 
@@ -148,7 +161,7 @@ Lo del relieve y la nitidez se comprobó con tres vuelos reales (arriba). **Lo d
 
 - Que, cuando el dron **parte el video en varios archivos**, el segundo siga donde terminó el primero (se asume; los videos se encadenan por su duración).
 - Que el EXIF de las imágenes traiga «Segundo del video» (lo escribe el módulo de preprocesamiento; se comprobó con su código, no con un vuelo).
-- El campo de visión (45.8° vertical, el de la app del teléfono) y el retraso entre el video y el registro: si el mosaico sale corrido en la dirección
+- El campo de visión (42,8° vertical, calculado a partir del sensor 4:3 con el ancho del sensor y el alto del video 16:9) y el retraso entre el video y el registro: si el mosaico sale corrido en la dirección
   del vuelo, es el retraso; si sale demasiado grande o chico, es el campo de visión.
 - **El ajuste en un platanal de hileras muy repetidas**: en los vuelos reales probados (pasto, monte, banano disperso) encontró puntos en común; un cultivo muy
   regular puede dar coincidencias falsas. El ajuste es robusto (les baja el peso) y se descarta con aviso si no mejora, pero conviene probarlo.

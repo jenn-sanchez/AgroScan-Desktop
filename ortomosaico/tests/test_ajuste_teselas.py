@@ -118,7 +118,8 @@ def dos_fechas(tmp_path_factory):
 def test_una_fecha_nueva_se_alinea_con_la_primera_y_se_puede_comparar(dos_fechas):
     d, ra, rb0, rb1 = dos_fechas
     sin, con = _comparar(d / "sA", d / "sB0"), _comparar(d / "sA", d / "sB1")
-    assert con > 0.95 and con > sin + 0.1
+    # El mosaico es solo el lote y 5 m: la correlación se mide sobre menos terreno y sin las zonas lisas de afuera
+    assert con > 0.92 and con > sin + 0.1
     assert rb1["alineado_con"] is not None and rb0["alineado_con"] is None
     # El error estimado sale de medir lo que queda de desacuerdo con la referencia, no de una constante
     assert config.ALINEADO_ERROR_MIN_M <= rb1["error_estimado_m"] < config.ERROR_GPS_M and rb0["error_estimado_m"] == config.ERROR_GPS_M

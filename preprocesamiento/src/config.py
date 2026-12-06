@@ -24,6 +24,8 @@ UMBRAL_VERTICAL = 2.0
 UMBRAL_LATERAL = 0.8
 
 SOLAPE_FRONTAL_MINIMO_PCT = 75
+# Entre qué valores se acepta el solape pedido desde fuera (--solape-frontal); la app del teléfono ofrece de 60 a 95 %
+SOLAPE_FRONTAL_RANGO = (50.0, 99.0)
 
 GIRO_MAXIMO_ESPERADO = 3.0
 

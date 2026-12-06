@@ -99,8 +99,11 @@ object Preprocesamiento {
         EventLog.log("preproceso", "Inicio: $titulo · ${videos.size} video(s) · módulo: ${modulo.programa.joinToString(" ")} en ${modulo.carpeta}")
         scope.launch {
             var total = Resumen()
+            // Los cuadros se extraen con el traslape frontal con que se planeó el vuelo (si la base no lo da, el módulo usa el suyo)
+            val solape = vueloUuid?.let(PreprocesoDb::solapeFrontalPct)
+            EventLog.log("preproceso", "Solape frontal: ${solape?.let { "$it %" } ?: "el del módulo (no se encontró el del vuelo)"}")
             for ((i, video) in videos.withIndex()) {
-                val r = runCatching { procesar(modulo, video, File(resultados, video.nameWithoutExtension), mision, i, videos.size) }
+                val r = runCatching { procesar(modulo, video, File(resultados, video.nameWithoutExtension), mision, i, videos.size, solape) }
                 val error = r.exceptionOrNull()?.message ?: r.getOrNull()?.exceptionOrNull()?.message
                 when {
                     cancelar -> return@launch terminar(total, cancelado = true)
@@ -129,10 +132,10 @@ object Preprocesamiento {
     }
 
     /** Ejecuta el módulo con un video y devuelve su resumen (o el error que informó). */
-    private fun procesar(modulo: ModuloPython, video: File, salida: File, mision: String, i: Int, n: Int): Result<Resumen> {
+    private fun procesar(modulo: ModuloPython, video: File, salida: File, mision: String, i: Int, n: Int, solapeFrontalPct: Double?): Result<Resumen> {
         _estado.value = _estado.value.copy(video = i + 1, nombreVideo = video.name)
         val log = File(EventLog.dir.apply { mkdirs() }, "preproceso-${LocalDate.now()}.log")
-        val p = PreprocessModule.proceso(modulo, video, salida, mision)
+        val p = PreprocessModule.proceso(modulo, video, salida, mision, solapeFrontalPct)
             // El registro detallado del módulo sale por la salida de errores: hay que leerlo o el proceso se traba al llenarse
             .redirectError(ProcessBuilder.Redirect.appendTo(log))
             .start()

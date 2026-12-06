@@ -38,7 +38,7 @@ def identificar_mision(carpeta_salida):
         return f"{carpeta_salida.parent.name}_{carpeta_salida.name}"
     return carpeta_salida.name
 
-def procesar_video(ruta_video, carpeta_salida, al_avanzar=None, servidor=None, mision=None):
+def procesar_video(ruta_video, carpeta_salida, al_avanzar=None, servidor=None, mision=None, solape_frontal_pct=None):
     ruta_video = Path(ruta_video)
     carpeta_salida = Path(carpeta_salida)
     gestor_carpetas.crear_carpetas_de_trabajo()
@@ -81,7 +81,8 @@ def procesar_video(ruta_video, carpeta_salida, al_avanzar=None, servidor=None, m
     if giro_maximo > config.GIRO_MAXIMO_ESPERADO:
         log.warning("Giro grande detectado: revisar la orientación de las imágenes")
 
-    elegidos = seleccion.seleccionar_frames(pasos)
+    log.info(f"Solape frontal pedido: {solape_frontal_pct if solape_frontal_pct is not None else config.SOLAPE_FRONTAL_MINIMO_PCT} %")
+    elegidos = seleccion.seleccionar_frames(pasos, solape_frontal_pct)
     plan_b = len(elegidos) == 0
     if plan_b:
         log.warning("No se detectó movimiento; se usa el intervalo fijo de respaldo")

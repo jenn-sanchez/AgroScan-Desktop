@@ -2,6 +2,7 @@ package org.agroscan.project.features.ortomosaico
 
 import org.agroscan.project.core.Database
 import org.agroscan.project.core.MiniJson
+import org.agroscan.project.features.preproceso.PreprocesoDb
 import org.agroscan.project.features.sync.HistorySync
 import java.sql.Connection
 import java.util.UUID
@@ -64,6 +65,10 @@ class OrtomosaicoDbTest {
                     listOf(-0.2990 to -79.4880, -0.2990 to -79.4870, -0.3000 to -79.4870, -0.3000 to -79.4880),
                     OrtomosaicoDb.contorno(c, LOTE_A)
                 )
+
+                // El preprocesamiento lee de ahí el traslape frontal con que se planeó el vuelo (75 en el historial de arriba)
+                assertEquals(75.0, PreprocesoDb.solapeFrontalPct(c, VUELO_1))
+                assertEquals(null, PreprocesoDb.solapeFrontalPct(c, "00000000-0000-4000-8000-000000000003"))
 
                 // Registrar crea la fila; registrar otra vez la actualiza (una por vuelo)
                 val f = ficha(vuelo = VUELO_1, lote = LOTE_A, usuario = usuario.toString())

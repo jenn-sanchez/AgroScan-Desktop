@@ -16,6 +16,10 @@ def leer_argumentos():
     parser.add_argument("--servidor", help="Dirección del servidor al que enviar las imágenes (opcional)")
     parser.add_argument("--mision", help="Identificador de la misión en el servidor (opcional)")
     parser.add_argument(
+        "--solape-frontal", type=float, default=None, metavar="PCT",
+        help=f"Solape mínimo entre imágenes consecutivas de una pasada, en % (entre 50 y 99; por defecto {config.SOLAPE_FRONTAL_MINIMO_PCT})",
+    )
+    parser.add_argument(
         "--solo-sincronizar", action="store_true",
         help="No procesar: solo enviar al servidor las imágenes pendientes de --salida",
     )
@@ -71,6 +75,13 @@ def main():
         sincronizar_pendientes(args, al_avanzar)
         return
 
+    if args.solape_frontal is not None and not config.SOLAPE_FRONTAL_RANGO[0] <= args.solape_frontal <= config.SOLAPE_FRONTAL_RANGO[1]:
+        mostrar_error(
+            f"--solape-frontal debe estar entre {config.SOLAPE_FRONTAL_RANGO[0]} y {config.SOLAPE_FRONTAL_RANGO[1]} %: {args.solape_frontal}",
+            args.json,
+        )
+        sys.exit(1)
+
     if args.video is None:
         videos = video.buscar_videos()
         if len(videos) == 0:
@@ -87,7 +98,7 @@ def main():
 
     try:
         resumen = proceso.procesar_video(
-            ruta_video, carpeta_salida, al_avanzar, args.servidor, args.mision
+            ruta_video, carpeta_salida, al_avanzar, args.servidor, args.mision, args.solape_frontal
         )
     except Exception as error:
         mostrar_error(str(error), args.json)

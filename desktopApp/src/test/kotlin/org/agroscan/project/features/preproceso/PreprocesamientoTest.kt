@@ -80,6 +80,19 @@ class PreprocesamientoTest {
         assertEquals(PreprocessModule.trabajo.path, pb.environment()["AGROSCAN_PREPROCESO_DATOS"])
     }
 
+    @Test fun elSolapeFrontalDelVueloSePasaAlModulo() {
+        val modulo = ModuloPython(listOf("python.exe", "main.py"), File("C:/m"))
+        val video = File("C:/v/DJI_0001.MP4")
+        val salida = File("C:/s")
+        // Con el traslape con que se planeó el vuelo
+        val con = PreprocessModule.proceso(modulo, video, salida, "m", solapeFrontalPct = 85.0).command()
+        assertEquals(listOf("--solape-frontal", "85.0"), con.takeLast(2))
+        // Sin dato, o fuera de lo que acepta el módulo, no se manda nada: el módulo usa el suyo
+        assertEquals(false, PreprocessModule.proceso(modulo, video, salida, "m", null).command().contains("--solape-frontal"))
+        assertEquals(false, PreprocessModule.proceso(modulo, video, salida, "m", 100.0).command().contains("--solape-frontal"))
+        assertEquals(false, PreprocessModule.proceso(modulo, video, salida, "m", 10.0).command().contains("--solape-frontal"))
+    }
+
     // Las pruebas corren dentro del repositorio: se usa el código de preprocesamiento/, nunca un .exe empaquetado viejo
     @Test fun programandoSeUsaElCodigoDelRepositorio() {
         val anterior = System.getProperty("compose.application.resources.dir")

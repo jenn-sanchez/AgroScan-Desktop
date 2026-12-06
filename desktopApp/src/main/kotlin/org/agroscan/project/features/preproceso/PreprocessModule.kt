@@ -16,9 +16,18 @@ object PreprocessModule {
     /** El módulo de esta PC, o por qué no se puede usar. */
     fun ubicar(): Result<ModuloPython> = ModuloPython.ubicar("preprocesamiento", "agroscan-preproceso", "prepararPreproceso", "preprocesamiento")
 
-    /** El proceso que preprocesa un video. Sin `--servidor`: todo queda en esta PC, no se envía nada a ningún lado. */
-    fun proceso(modulo: ModuloPython, video: File, salida: File, mision: String): ProcessBuilder =
-        ProcessBuilder(modulo.programa + listOf("--video", video.path, "--salida", salida.path, "--mision", mision, "--json"))
+    /** Entre qué valores acepta el módulo el solape frontal (su `config.SOLAPE_FRONTAL_RANGO`); fuera de ellos se usa el suyo por defecto. */
+    val SOLAPE_FRONTAL_PCT = 50.0..99.0
+
+    /**
+     * El proceso que preprocesa un video. Sin `--servidor`: todo queda en esta PC, no se envía nada a ningún lado.
+     * [solapeFrontalPct]: el traslape frontal con que se planeó el vuelo (se respeta al elegir los cuadros); null = el del módulo.
+     */
+    fun proceso(modulo: ModuloPython, video: File, salida: File, mision: String, solapeFrontalPct: Double? = null): ProcessBuilder =
+        ProcessBuilder(
+            modulo.programa + listOf("--video", video.path, "--salida", salida.path, "--mision", mision, "--json") +
+                solapeFrontalPct?.takeIf { it in SOLAPE_FRONTAL_PCT }?.let { listOf("--solape-frontal", it.toString()) }.orEmpty()
+        )
             .directory(modulo.carpeta)
             .apply {
                 environment()["PYTHONIOENCODING"] = "utf-8"

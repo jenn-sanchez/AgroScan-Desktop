@@ -76,6 +76,17 @@ class TelemetryReceiverTest {
         assertEquals(-0.2994723, TelemetryReceiver.live.value?.lat)
     }
 
+    @Test fun siElRelojDelTelefonoRetrocedeLaTelemetriaSigue() {
+        TelemetryReceiver.handle(tel(500_000), now = 1_000)
+        TelemetryReceiver.handle(tel(300_000, lat = 9.0), now = 1_500)    // medio segundo después: un rezagado, se descarta
+        assertEquals(-0.2994723, TelemetryReceiver.live.value?.lat)
+        // Pasados unos segundos, un paquete con hora menor ya no es un rezagado: el reloj retrocedió (o la app se reinició) y hay que seguir
+        TelemetryReceiver.handle(tel(300_000, lat = 9.0), now = 6_000)
+        assertEquals(9.0, TelemetryReceiver.live.value?.lat)
+        TelemetryReceiver.handle(tel(299_000, lat = 8.0), now = 6_200)    // y el orden vuelve a regir con la hora nueva
+        assertEquals(9.0, TelemetryReceiver.live.value?.lat)
+    }
+
     @Test fun faltaDeDatoQuedaNulo() {
         TelemetryReceiver.handle("""{"tipo":"tel","t_ms":1,"bat":50}""", 1)
         val t = assertNotNull(TelemetryReceiver.live.value)

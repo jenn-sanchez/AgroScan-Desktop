@@ -95,6 +95,9 @@ object TelemetryReceiver {
     const val STALE_MS = 3_000L
 
     private const val PLAN_STALE_MS = 15_000L
+
+    /** Hasta cuánto después del último paquete un paquete con hora anterior se toma como rezagado (y no como un salto del reloj del teléfono). */
+    private const val REORDER_WINDOW_MS = 3_000L
     private const val MAX_TRAIL_POINTS = 20_000
     private const val MIN_TRAIL_STEP_M = 1.0
 
@@ -205,7 +208,9 @@ object TelemetryReceiver {
 
     private fun accept(t: LiveTelemetry) {
         val prev = _live.value
-        if (prev != null && t.tMs <= prev.tMs) return   // llegó tarde o repetido
+        // Llegó tarde o repetido. Solo cuenta si el anterior llegó hace poco: pasado ese rato no es un rezagado (UDP desordena por milisegundos) sino que el
+        // reloj del teléfono retrocedió o la app se reinició, y descartar todo hasta alcanzar la hora vieja dejaría la pantalla congelada
+        if (prev != null && t.tMs <= prev.tMs && t.recibidoMs - prev.recibidoMs < REORDER_WINDOW_MS) return
         // Salida nueva (o despegue manual): se empieza una estela limpia
         if ((t.enMision && prev?.enMision != true) || (t.volando && prev?.volando != true)) _trail.value = emptyList()
         if (t.lat != null && t.lon != null && (t.enMision || t.volando)) {

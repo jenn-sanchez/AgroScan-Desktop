@@ -105,7 +105,7 @@ En **Procesamiento → Importar desde la microSD** (`features/flightlog/VideoImp
 
 En **Procesamiento → Vuelos recibidos**, cada salida que ya tiene su video tiene el botón **Preprocesar**. La app ejecuta por
 detrás el módulo [`agroscan-preprocesamiento`](https://github.com/jeffersonagm/agroscan-preprocesamiento) (de Jefferson): saca del
-video los cuadros para el mosaico (con 75 % de solape), revisa su calidad y corrige solo lo necesario. **Todo en esta PC, sin
+video los cuadros para el mosaico (con el traslape frontal con que se planeó el vuelo; 75 % si no se conoce), revisa su calidad y corrige solo lo necesario. **Todo en esta PC, sin
 internet ni servidor**; sigue aunque se cambie de pestaña y se puede cancelar. Ver
 [`features/preproceso/Preprocesamiento.kt`](./desktopApp/src/main/kotlin/org/agroscan/project/features/preproceso/Preprocesamiento.kt).
 
@@ -113,7 +113,8 @@ internet ni servidor**; sigue aunque se cambie de pestaña y se puede cancelar. 
   propia carpeta, porque el módulo borra lo que hay en su carpeta al empezar y el dron parte los videos largos.
 - **Dónde está:** en la carpeta [`preprocesamiento/`](./preprocesamiento) de este repositorio (traída con `git subtree`, con su
   historial). Al clonar AgroScan ya viene; no hay que descargarla aparte.
-- **Cómo lo usa la app:** `--video … --salida … --mision … --json` (el contrato del README del módulo). Lee el avance línea a
+- **Cómo lo usa la app:** `--video … --salida … --mision … [--solape-frontal N] --json` (el contrato del README del módulo; el solape sale
+  de los parámetros de la misión en la base, ver `PreprocesoDb`). Lee el avance línea a
   línea; el registro detallado del módulo queda en `logs\preproceso-AAAA-MM-DD.log`. **No** se le pasa `--servidor`: no se envía nada.
   Lo que el módulo escribe por su cuenta va a `%LOCALAPPDATA%\AgroScan\preproceso` (variable `AGROSCAN_PREPROCESO_DATOS`, que lee
   `preprocesamiento/src/config.py`): instalado, la carpeta del programa no se puede escribir.

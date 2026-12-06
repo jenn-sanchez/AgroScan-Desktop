@@ -1,3 +1,5 @@
+import math
+
 from src import config
 from src import video
 from src.recorrido import clasificar_paso
@@ -13,8 +15,14 @@ def _agregar_frame(elegidos, frame, pasada, sentido, solape):
         "solape": solape,
     })
 
-def seleccionar_frames(pasos):
-    avance_necesario = 100 - config.SOLAPE_FRONTAL_MINIMO_PCT
+def seleccionar_frames(pasos, solape_frontal_pct=None):
+    """Elige los frames para que dos consecutivos de una pasada compartan al menos [solape_frontal_pct] % del cuadro (por defecto
+    config.SOLAPE_FRONTAL_MINIMO_PCT). Un paso de medición que ya avanza más que lo permitido se reparte en cuadros intermedios."""
+    if solape_frontal_pct is None:
+        solape_frontal_pct = config.SOLAPE_FRONTAL_MINIMO_PCT
+    if not 0 < solape_frontal_pct < 100:
+        raise ValueError(f"el solape frontal debe estar entre 0 y 100 %: {solape_frontal_pct}")
+    avance_necesario = 100 - solape_frontal_pct
     paso_frames = config.PASO_MEDICION_FRAMES
 
     elegidos = []
@@ -55,7 +63,15 @@ def seleccionar_frames(pasos):
                                fase_actual, 100 - acumulado)
                 acumulado = 0.0
 
-            acumulado += abs(dy)
+            if abs(dy) > avance_necesario:
+                # Un solo paso ya avanza más de lo permitido: dentro de él el avance es casi uniforme, así que se reparte en tramos
+                tramos = math.ceil(abs(dy) / avance_necesario)
+                for k in range(1, tramos):
+                    _agregar_frame(elegidos, paso["frame"] - paso_frames + round(paso_frames * k / tramos),
+                                   numero_pasada, fase_actual, 100 - abs(dy) / tramos)
+                acumulado = abs(dy) / tramos
+            else:
+                acumulado += abs(dy)
             ultimo_dy = dy
             frame_ultimo_paso = paso["frame"]
 

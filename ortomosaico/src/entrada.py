@@ -3,7 +3,7 @@
 Formato (versión 1), todo lo que no es obligatorio puede faltar o ser null:
 ```
 {"v": 1, "vuelo": "<uuid>", "calidad": "rapida|estandar|alta", "origen": "originales|corregidas",
- "altura_copa_m": 4.0, "camara": {"fov_vertical_deg": 45.8}, "lote": [[lat, lon], …],
+ "altura_copa_m": 4.0, "camara": {"fov_vertical_deg": 42.8}, "lote": [[lat, lon], …],
  "ajustar": true, "referencia": {"carpeta": "…/ortomosaicos/Finca_1a2b3c4d/2026-10-26_9f8e7d6c", "vuelo": "<uuid>"},
  "salidas": [{"indice": 0, "registro": "…/registro.csv", "eventos": "…/eventos.jsonl", "video_inicio_ms": 1793195900084,
               "videos": [{"nombre": "DJI_0001", "archivo": "…/DJI_0001.mp4", "imagenes": "…/imagenes_procesadas"}]}]}

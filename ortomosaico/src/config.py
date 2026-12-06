@@ -1,12 +1,14 @@
 """Valores del módulo en un solo lugar."""
+import math
 
-NOMBRE_PROGRAMA = "AgroScan ortomosaico"
 MOTOR_DIRECTO = "directo-gps 1.0"      # cada imagen donde dice el GPS
 MOTOR_AJUSTADO = "ajustado 1.0"        # y luego corregida con los puntos en común entre imágenes vecinas
 
-# Cámara por defecto: DJI Mini 3 grabando video 16:9 (campo de visión vertical de 45.8°, el mismo que usa la app del teléfono).
-# La entrada puede traer otro (`camara.fov_vertical_deg`); el horizontal sale del tamaño de la imagen.
-FOV_VERTICAL_DEG = 45.8
+# Cámara por defecto: DJI Mini 3 grabando video 16:9. El sensor 4:3 de 1/1.3" tiene 82,1° de campo de visión en la diagonal (24 mm equivalentes); el video
+# conserva el ancho del sensor y recorta arriba y abajo, de ahí sale el campo de visión vertical (≈ 42,8°). Es el mismo modelo que usa la app del teléfono
+# (`DroneProfile.videoVerticalFovDeg`). La entrada puede traer otro (`camara.fov_vertical_deg`); el horizontal sale del tamaño de la imagen.
+FOV_DIAGONAL_SENSOR_DEG = 82.1
+FOV_VERTICAL_DEG = math.degrees(2 * math.atan(math.tan(math.radians(FOV_DIAGONAL_SENSOR_DEG / 2)) * (4 / 5) * (9 / 16)))
 
 # Sincronización del video con el registro
 MARCAS_MINIMAS = 3
@@ -23,13 +25,17 @@ FACTOR_RESOLUCION = {"rapida": 4.0, "estandar": 2.0, "alta": 1.0}
 # crece con el tamaño; lo que crece es el tiempo y el archivo (800 millones de píxeles ≈ 2-3 GB). En «alta» se deja subir mucho porque ese es el sentido de la calidad alta.
 MAX_PIXELES = {"rapida": 100_000_000, "estandar": 150_000_000, "alta": 800_000_000}
 LADO_VISTA_PX = 3072               # lado mayor de vista.jpg (el mosaico entero en pequeño; al acercarse el visor usa la pirámide)
-PIRAMIDE_LADO_PX = 512             # teselas de la pirámide con la que el visor muestra el mosaico a su resolución real
+TESELA_PX = 512                    # tamaño de las teselas internas del GeoTIFF (compresión), no las de la IA
+PIRAMIDE_LADO_PX = TESELA_PX       # teselas de la pirámide con la que el visor muestra el mosaico a su resolución real. Es la misma medida a propósito: la
+                                   # pirámide se llena con las teselas con que se escribe el GeoTIFF (salida.escribir_geotiff), que no se vuelven a cortar
 PIRAMIDE_CALIDAD_JPEG = 90
 PIRAMIDE_MAX_NIVELES = 8
 LADO_MINIATURA_PX = 480
 CALIDAD_JPEG = 88
-TESELA_PX = 512                    # tamaño de las teselas internas del GeoTIFF (compresión), no las de la IA
 MARGEN_M = 0.0
+RECORTE_MIN_LADO_M = 3.0           # si el cruce entre lo que cubren las imágenes y el lote (con su franja) mide menos que esto de ancho o de alto, no se recorta
+RECORTE_BORDE_M = 5.0              # el mosaico se recorta al contorno del lote más esta franja (m): las imágenes cubren mucho más que el lote (cada una ve
+                                   # decenas de metros a cada lado) y ese resto solo ocupa disco y tiempo. 5 m es el error del GPS más un poco de contexto
 
 # Teselas para la IA: cuadrícula fija por lote (en metros), la misma en todas las fechas
 TESELA_LADO_M = 10.0               # cada celda mide 10 m × 10 m; sus píxeles dependen de la resolución real de las imágenes del vuelo (no se baja ni se sube)
@@ -101,9 +107,9 @@ ALINEADO_VUELTAS = 3               # cuántas veces se mide y corrige lo que que
 ALINEADO_RESIDUO_OBJETIVO_M = 0.4  # con menos desacuerdo que esto no se sigue
 
 # Mezcla de imágenes superpuestas: el peso baja hacia el borde de cada imagen (más lejos del centro, más deformación y menos precisión)
-POTENCIA_PESO = 40.0               # alta a propósito: con relieve y árboles altos, mezclar vistas distintas del mismo punto lo vuelve borroso y doble;
-                                   # así manda casi solo la imagen que lo ve más de frente (la más cercana a su centro). Probado en vuelos reales: con 3 sale
-                                   # velado, con 10 mejora y con 40 se distinguen copas y ramas
+MEZCLA_ANCHO = 0.01                # cuánto puede quedar el peso de una imagen por debajo del de la mejor para aportar (0 a 1; el peso va de 1 en el centro a 0 en las
+                                   # esquinas). Con relieve y árboles altos, mezclar vistas distintas del mismo punto lo vuelve borroso y doble: manda la imagen que lo ve
+                                   # más de frente y solo junto a la unión con la vecina se mezclan.
 FONDO_VISTA = (31, 41, 55)         # lo que rodea al mosaico en vista.jpg; el mismo gris del visor de la app
 
 # Progreso (porcentaje al terminar cada etapa)

@@ -102,6 +102,27 @@ def leer_marcas(archivo: Path) -> list:
     return marcas
 
 
+def leer_agl(archivo: Path) -> float | None:
+    """La altura sobre el suelo que mantuvo la ruta de esta salida (`agl_m` del evento `inicio`), o None si la ruta era de altura fija sobre el despegue.
+
+    Con una ruta que sigue el relieve, `alt_m` del registro es la altura sobre el punto de despegue y sube o baja con el terreno: no dice a qué altura estaba
+    el dron sobre el suelo (en un lote más bajo que el despegue puede ser casi 0 o negativa). Lo que sí dice es `agl_m`.
+    """
+    archivo = Path(archivo)
+    if not archivo.is_file():
+        return None
+    with open(archivo, "r", encoding="utf-8") as f:
+        for linea in f:
+            if '"inicio"' not in linea:
+                continue
+            try:
+                agl = json.loads(linea).get("agl_m")
+                return float(agl) if agl is not None and float(agl) > 0 else None
+            except (ValueError, TypeError):
+                continue
+    return None
+
+
 def inicio_del_video_ms(marcas: list, respaldo_ms: float | None) -> tuple[float, str]:
     """El instante (epoch ms) en que empezó a grabar el video, y de dónde sale.
 

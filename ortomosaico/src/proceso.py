@@ -6,7 +6,6 @@ Motor «ajustado»: cada imagen se coloca donde el GPS dice y luego se corrige c
 (unos metros); lo que se corrige es la coherencia entre imágenes y, con `referencia`, entre fechas.
 """
 import logging
-import math
 from pathlib import Path
 
 import cv2
@@ -16,7 +15,7 @@ from src import config
 from src.ajuste import Ajuste, ajustar
 from src.cuadricula import escribir_teselas, hacer_cuadricula
 from src.entrada import leer_entrada
-from src.lienzo import Compositor, Marco, hacer_marco
+from src.lienzo import Compositor, Marco, hacer_marco, recorte_del_lote
 from src.piramide import EscritorPiramide
 from src.referencia import Alineado, alinear, residuo
 from src.salida import escribir_cobertura, escribir_geotiff, escribir_json, escribir_vista
@@ -61,26 +60,23 @@ def _cobertura(alfa: np.ndarray, marco: Marco, lote_utm) -> tuple[float | None, 
     return float(((alfa > 0) & (mascara > 0)).sum()) / en_lote * 100, area_ha
 
 
-def _desplazar(fotos: list, marcos: list, este: float, norte: float) -> None:
-    """Corre todo el mosaico (las imágenes y los lienzos) tanto al este y al norte: el contenido de los píxeles no cambia, solo dónde están."""
+def _desplazar(fotos: list, este: float, norte: float) -> None:
+    """Corre todas las imágenes tanto al este y al norte (los lienzos se rehacen después con ellas)."""
     for f in fotos:
         f.este += este
         f.norte += norte
-    for m in marcos:
-        m.este0 += este
-        m.norte1 += norte
 
 
-def _lienzos(fotos: list, calidad: str, avisar):
+def _lienzos(fotos: list, calidad: str, avisar, recorte=None):
     """El lienzo del mosaico, el de su vista previa y la vista armada: el mosaico entero en pequeño, de donde salen también la comparación con
-    la referencia y las medidas de cobertura."""
-    marco = hacer_marco(fotos, calidad)
+    la referencia y las medidas de cobertura. Con [recorte] (el contorno del lote) no se arma lo que queda lejos del lote."""
+    marco = hacer_marco(fotos, calidad, recorte)
     avisar(config.PROGRESO_FIN_AJUSTAR, "Armando la vista previa")
     lado = max(marco.ancho, marco.alto)
     marco_vista = Marco(marco.este0, marco.norte1, marco.g, marco.ancho, marco.alto)
     if lado > config.LADO_VISTA_PX:
         marco_vista = marco.con_resolucion(marco.g * lado / config.LADO_VISTA_PX)
-    bgr, alfa = Compositor(fotos, marco_vista).todo()
+    bgr, alfa = Compositor(fotos, marco_vista, recorte).todo()
     return marco, marco_vista, bgr, alfa
 
 
@@ -115,7 +111,9 @@ def armar(archivo_entrada: Path, salida: Path, avisar) -> dict:
                 "el terreno no está a la altura del punto de despegue (¿se despegó desde una loma?). Se corrigió el tamaño de cada imagen."
             )
 
-    marco, marco_vista, bgr, alfa = _lienzos(fotos, entrada.calidad, avisar)
+    lote_utm = _lote_en_utm(entrada.lote, zona)
+    recorte = recorte_del_lote(fotos, lote_utm)
+    marco, marco_vista, bgr, alfa = _lienzos(fotos, entrada.calidad, avisar, recorte)
     nativo = float(np.median([f.gsd for f in fotos]))
     log.info("Lienzo: %d × %d px a %.2f cm/px (imagen original: %.2f cm/px); zona %s", marco.ancho, marco.alto, marco.g * 100, nativo * 100, zona.crs)
 
@@ -139,9 +137,10 @@ def armar(archivo_entrada: Path, salida: Path, avisar) -> dict:
                 for f, e, n in zip(fotos, de, dn):
                     f.este += float(e)
                     f.norte += float(n)
-                marco, marco_vista, bgr, alfa = _lienzos(fotos, entrada.calidad, avisar)
+                marco, marco_vista, bgr, alfa = _lienzos(fotos, entrada.calidad, avisar, recorte)
             else:
-                _desplazar(fotos, [marco, marco_vista], paso.este_m, paso.norte_m)
+                _desplazar(fotos, paso.este_m, paso.norte_m)
+                marco, marco_vista, bgr, alfa = _lienzos(fotos, entrada.calidad, avisar, recorte)
                 if vuelta == 0:
                     advertencias.append("Solo se pudo alinear el mosaico en conjunto con la fecha de referencia, no por zonas: puede quedar un corrimiento de un par de metros en algunas partes.")
             medido = residuo(bgr, alfa, marco_vista, entrada.referencia, zona.crs)
@@ -156,13 +155,12 @@ def armar(archivo_entrada: Path, salida: Path, avisar) -> dict:
     escribir_vista(salida / VISTA, salida / MINIATURA, bgr, alfa)
     del bgr
 
-    lote_utm = _lote_en_utm(entrada.lote, zona)
     cobertura, area_ha = _cobertura(alfa, marco_vista, lote_utm)
     escribir_cobertura(salida / COBERTURA, alfa, marco_vista, zona, lote_utm)
 
     avance_tif = etapa(config.PROGRESO_FIN_VISTA, config.PROGRESO_FIN_GEOTIFF, "Escribiendo el mosaico georreferenciado")
     piramide = EscritorPiramide(salida, marco.ancho, marco.alto, marco.g, marco_vista.g)
-    escribir_geotiff(salida / GEOTIFF, Compositor(fotos, marco), zona, avance_tif, piramide.nivel0 if piramide.necesaria else None)
+    escribir_geotiff(salida / GEOTIFF, Compositor(fotos, marco, recorte), zona, avance_tif, piramide.nivel0 if piramide.necesaria else None)
     if piramide.necesaria:
         piramide.terminar()
 

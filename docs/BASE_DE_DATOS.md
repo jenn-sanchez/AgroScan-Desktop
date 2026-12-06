@@ -122,10 +122,11 @@ en la PC y `network/HistorySync.kt` en el teléfono; formato en `docs/PROTOCOLO_
 teléfono → PC.
 
 **Cómo:** una petición nueva en el mismo servidor HTTP de la Red Local (puerto 8766, sin otro permiso del Firewall):
-`POST /sync` con **todo** el historial del teléfono en JSON (son pocos KB; mandar todo evita llevar la cuenta de qué falta y nunca se
-desincroniza). Va junto con los registros de vuelo: al cerrar cada salida y con "Enviar vuelos pendientes".
+`POST /sync` con **todo** el historial del teléfono en JSON (mandar todo evita llevar la cuenta de qué falta y nunca se desincroniza). Como las
+rutas que siguen el relieve pesan cientos de KB, el teléfono lo parte en varios `POST /sync` de unos 8 MB, cada uno con misiones completas
+(con su lote y sus vuelos): la PC guarda cada uno por separado. Va junto con los registros de vuelo: al cerrar cada salida y con "Enviar vuelos pendientes".
 
-**Qué hace la PC con cada envío**, en **una sola transacción** (si algo falla, no queda nada a medias):
+**Qué hace la PC con cada envío**, en **una sola transacción por envío** (si algo falla, no queda nada a medias de ese envío):
 1. Inserta o actualiza cada registro **por UUID** (`INSERT … ON CONFLICT (id) DO UPDATE`), padres antes que hijos:
    lote → vértices → parámetros → misión → vuelo → salida. Mandar lo mismo dos veces no duplica nada.
 2. `creado_por` (lote, misión), `iniciado_por` (vuelo) y `operador_id` (salida) = el **usuario con sesión en la PC**: el teléfono no

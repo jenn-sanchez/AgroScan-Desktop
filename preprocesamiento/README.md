@@ -36,6 +36,9 @@ Escribe en la salida estándar una línea JSON por evento:
     {"tipo": "error", "mensaje": "No existe el video: ..."}
     {"tipo": "fin", "porcentaje": 100, "resumen": {"imagenes_finales": 73, ...}}
 
+- `--solape-frontal PCT` (opcional, entre 50 y 99): cuánto deben compartir de su cuadro dos imágenes consecutivas de una pasada. Por defecto
+  75 (`config.SOLAPE_FRONTAL_MINIMO_PCT`). La app de escritorio pasa el traslape frontal con que se planeó el vuelo. Un paso de medición que
+  ya avanza más de lo permitido (traslapes altos o vuelo rápido) se reparte en cuadros intermedios.
 - El log detallado sale por la salida de errores (stderr) y a `data/logs/`.
 - Código de salida: 0 si terminó bien, 1 si hubo un error.
 - Resultados: `<salida>/frames_originales/` e `<salida>/imagenes_procesadas/`.

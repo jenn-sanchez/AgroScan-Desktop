@@ -72,6 +72,12 @@ Documentos\AgroScan\ortomosaicos\
 - Es una carpeta **aparte de `vuelos\`** a propósito: borrar videos para liberar espacio no destruye el historial del cultivo.
 - La carpeta del lote se **encuentra por el UUID**, no por el nombre: si el lote se renombra, los ortomosaicos nuevos siguen en la misma.
 - `entrada.json` (la orden con la que se armó) se guarda junto al ortomosaico. Sin el contorno del lote en la base no se cortan teselas (se avisa).
+- **El contorno es el actual del lote**, no el que se voló (`vuelo.perimetro_volado`): la cuadrícula de teselas se ancla a él y tiene que ser la misma
+  en todas las fechas para que la IA las compare. Si se edita el lote después de volar, el recorte usa el contorno nuevo; para que las teselas de todas
+  las fechas vuelvan a coincidir hay que rearmar los ortomosaicos de ese lote.
+- Al publicar un ortomosaico nuevo sobre uno anterior, el anterior se aparta a un `.previo_<hora>_…` propio y se borra al terminar. Windows no deja
+  renombrar una carpeta con archivos abiertos (el antivirus, el indexador, el Explorador): se reintenta unos segundos y, si no se puede, el anterior se conserva
+  y el aviso dice que hay un programa usando sus archivos. Lo que no se pudo borrar lo limpia el mantenimiento.
 - Las carpetas ocultas `.tmp_`, `.previo_` y `.borrando_` son de trabajo; al abrir la biblioteca, lo que quedó en `PROCESANDO` de una
   ejecución anterior se marca `INTERRUMPIDO` (`OrtomosaicoStore.mantenimiento`).
 - **Base de datos:** la tabla `ortomosaico` solo indexa (ver [`BASE_DE_DATOS.md`](./BASE_DE_DATOS.md)). Si la base falla al eliminar, los

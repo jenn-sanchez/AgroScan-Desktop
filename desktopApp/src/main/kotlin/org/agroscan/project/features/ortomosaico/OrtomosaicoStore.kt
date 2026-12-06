@@ -65,18 +65,39 @@ class OrtomosaicoStore(private val root: File) {
     fun publicar(temporal: File, ficha: Ficha): Result<File> = runCatching {
         val destino = carpetaDe(ficha)
         destino.parentFile.mkdirs()
-        val previo = File(destino.parentFile, ".previo_" + destino.name)
-        previo.deleteRecursively()
+        // Nombre propio en cada publicación: un `.previo_` que quedó de antes (porque un programa tenía abiertos sus archivos y no se pudo borrar)
+        // no estorba a esta; [mantenimiento] lo limpia cuando se pueda
+        val previo = File(destino.parentFile, ".previo_${System.currentTimeMillis()}_" + destino.name)
         val habiaPrevio = destino.exists()
-        if (habiaPrevio) Files.move(destino.toPath(), previo.toPath())
+        if (habiaPrevio) mover(destino, previo)
         try {
-            Files.move(temporal.toPath(), destino.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            mover(temporal, destino)
         } catch (e: Exception) {
-            if (habiaPrevio) Files.move(previo.toPath(), destino.toPath())
+            if (habiaPrevio) mover(previo, destino)
             throw e
         }
         previo.deleteRecursively()
         destino
+    }
+
+    /**
+     * Renombra una carpeta. En Windows no se puede mientras un programa tenga abierto algún archivo de ella, y el antivirus o el indexador
+     * lo hacen un momento al ver archivos grandes recién escritos: se reintenta unos segundos antes de rendirse.
+     */
+    private fun mover(origen: File, destino: File) {
+        var intento = 0
+        while (true) {
+            try {
+                Files.move(origen.toPath(), destino.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                return
+            } catch (e: java.nio.file.FileSystemException) {
+                if (e is java.nio.file.NoSuchFileException || e is java.nio.file.FileAlreadyExistsException) throw e
+                if (++intento >= REINTENTOS_MOVER) {
+                    throw IllegalStateException("algún programa (el Explorador, el antivirus o una vista previa) tiene abiertos archivos de ${origen.name}; ciérralos", e)
+                }
+                Thread.sleep(PAUSA_MOVER_MS)
+            }
+        }
     }
 
     /**
@@ -126,6 +147,9 @@ class OrtomosaicoStore(private val root: File) {
     }
 
     companion object {
+        private const val REINTENTOS_MOVER = 6
+        private const val PAUSA_MOVER_MS = 500L
+
         /** Lo que ocupa una carpeta con todo lo que tiene dentro. */
         fun tamano(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 

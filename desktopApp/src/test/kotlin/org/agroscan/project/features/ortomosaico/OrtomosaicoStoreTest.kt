@@ -117,6 +117,24 @@ class OrtomosaicoStoreTest {
         assertTrue(destino.parentFile.listFiles()!!.none { it.name.startsWith(".") })   // sin restos
     }
 
+    @Test fun unRestoPrevioQueNoSePudoBorrarNoImpidePublicar() {
+        // Un `.previo_` viejo (un programa tenía abiertos sus archivos cuando se quiso borrar) no debe estorbar a la siguiente publicación
+        val vieja = crear(ficha(), bytes = 10)
+        val resto = File(vieja.dir.parentFile, ".previo_${vieja.dir.name}").apply { mkdirs() }
+        File(resto, "dato.bin").writeBytes(ByteArray(5))
+        val nueva = ficha().copy(imagenesUsadas = 777)
+        val temporal = store.carpetaTemporal(nueva)
+        store.guardarFicha(temporal, nueva)
+
+        store.publicar(temporal, nueva).getOrThrow()
+
+        assertEquals(777, store.porVuelo(VUELO_1)?.ficha?.imagenesUsadas)
+        assertEquals(1, store.listar().size)
+        assertTrue(resto.exists())     // lo viejo se queda para que lo limpie el mantenimiento; no se toca aquí
+        store.mantenimiento(emptySet())
+        assertFalse(resto.exists())
+    }
+
     @Test fun siPublicarFallaElAnteriorNoSePierde() {
         val vieja = crear(ficha(), bytes = 10)
         val nueva = ficha().copy(imagenesUsadas = 5)
